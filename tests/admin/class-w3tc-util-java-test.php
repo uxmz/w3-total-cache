@@ -31,9 +31,9 @@ class W3tc_Util_Java_Test extends WP_UnitTestCase {
 	private static $valid_binary = '';
 
 	/**
-	 * Resolve a known-good executable path that lives under one of the
-	 * default allowed_dirs(). On stock Debian/Ubuntu /usr/bin/env is
-	 * always present.
+	 * Resolve a known-good executable under the configured allowlist
+	 * using filesystem checks only. Validator results are asserted in
+	 * the tests, not used to choose the fixture.
 	 *
 	 * @return void
 	 */
@@ -42,11 +42,41 @@ class W3tc_Util_Java_Test extends WP_UnitTestCase {
 
 		foreach ( array( '/usr/bin/env', '/usr/bin/true', '/usr/bin/test' ) as $candidate ) {
 			$real = realpath( $candidate );
-			if ( false !== $real && is_executable( $real ) ) {
+			if (
+				false !== $real
+				&& is_file( $real )
+				&& is_executable( $real )
+				&& self::path_is_under_allowed_dirs( $real )
+			) {
 				self::$valid_binary = $real;
 				break;
 			}
 		}
+	}
+
+	/**
+	 * True when a canonical path is under allowed_dirs().
+	 *
+	 * Prefix check only. Does not call Util_Java::validate().
+	 *
+	 * @since 2.11.0
+	 *
+	 * @param string $real Canonical path.
+	 *
+	 * @return bool
+	 */
+	private static function path_is_under_allowed_dirs( $real ) {
+		foreach ( Util_Java::allowed_dirs() as $dir ) {
+			if ( ! is_string( $dir ) || '' === $dir ) {
+				continue;
+			}
+			$prefix = rtrim( $dir, '/\\' ) . DIRECTORY_SEPARATOR;
+			if ( 0 === strpos( $real, $prefix ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
